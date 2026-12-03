@@ -1,6 +1,10 @@
 
 import type { ReactNode } from "react";
-import { LoaderCircle, ShieldAlert } from "lucide-react";
+
+import {
+  LoaderCircle,
+  ShieldAlert,
+} from "lucide-react";
 
 import { useAuth } from "../../hooks/useAuth";
 
@@ -12,8 +16,8 @@ interface ProtectedRouteProps {
 /**
  * Restricts access to authenticated users.
  *
- * Handles session restoration, authentication
- * failures and unauthenticated access.
+ * Handles session verification independently
+ * from login and registration operations.
  */
 export function ProtectedRoute({
   children,
@@ -22,10 +26,11 @@ export function ProtectedRoute({
   const {
     isAuthenticated,
     isLoading,
-    error,
+    sessionError,
     refreshUser,
   } = useAuth();
 
+  // Session restoration is still in progress.
   if (isLoading) {
     return (
       <div
@@ -46,7 +51,8 @@ export function ProtectedRoute({
     );
   }
 
-  if (!isAuthenticated && error) {
+  // Session verification failed.
+  if (!isAuthenticated && sessionError) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0F071C] px-6 text-white">
         <ShieldAlert
@@ -63,7 +69,7 @@ export function ProtectedRoute({
           role="alert"
           className="max-w-md text-center text-sm text-purple-200"
         >
-          {error}
+          {sessionError}
         </p>
 
         <button
@@ -85,9 +91,11 @@ export function ProtectedRoute({
     );
   }
 
+  // No authenticated session exists.
   if (!isAuthenticated) {
     return <>{fallback}</>;
   }
 
+  // The user is authenticated.
   return <>{children}</>;
 }

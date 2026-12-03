@@ -13,7 +13,7 @@
 
 ---
 
-> Baseline: December 3, 2026. Based on recorded implementation and manual tests; not an independent source-code audit.
+> Updated: December 3, 2026 — Step 25 authentication checkpoint. Based on recorded implementation, terminal output and user-reported browser acceptance tests; not an independent source-code audit.
 
 ## 01 — Learning map
 
@@ -32,7 +32,8 @@ flowchart TD
   classDef learned fill:#4c1d95,stroke:#c084fc,color:#fff
   classDef next fill:#831843,stroke:#f9a8d4,color:#fff
   class A,B,C,D,E,F,G learned
-  class H,I next
+  class H learned
+   class I next
 ```
 
 Learning records distinguish hands-on implementation from future study. A successful manual test is evidence of behavior, not proof of mastery.
@@ -152,13 +153,13 @@ Hashing is one-way; encryption is reversible with a key. Passwords need expensiv
 
 An origin includes scheme, host and port. `http://localhost:8443` and `http://localhost:8000` are different origins but generally same-site. CORS controls browser cross-origin access to responses; CSRF concerns unwanted authenticated actions. HttpOnly limits script access to cookies but does not stop scripts from issuing authenticated requests. Secure restricts cookie transmission to secure contexts, subject to browser localhost behavior. SameSite=Lax reduces some cross-site cookie sending, not every CSRF risk.
 
-**Applied:** Exact-origin credentialed CORS, preflight and unsafe-request origin checks implemented and verified. Next exercise: browser requests with `credentials: "include"`.
+**Applied:** Exact-origin credentialed CORS, preflight and unsafe-request origin checks implemented and verified. Browser requests with `credentials: "include"` are now implemented and verified in Step 25.
 
 ## 10 — Git and build tooling
 
 Working tree → staging area → local commit → remote repository. `git diff --cached` reviews staged changes; `.gitignore` does not untrack files already committed. `.gitattributes` defines text and filter handling. Figma Make site.json is a build dependency, not disposable cache.
 
-**Applied:** Initialized Git, removed a staged source archive, addressed line-ending warnings, retained nested attributes and Figma metadata, pushed baseline. `pnpm build` succeeded; future Vite native-loader warning remains.
+**Applied:** Initialized Git, removed a staged source archive, addressed line-ending warnings, retained nested attributes and Figma metadata, pushed baseline. `pnpm build` succeeded; native-loader warning resolved in Step 25 and explicitly tested.
 
 ## 11 — Interview revision bank
 
@@ -230,6 +231,51 @@ For each concept record: date, definition in your own words, implementation file
 **What does 25/25 mean?** All defined assertions passed in the recorded run; it does not measure statement coverage, prove absence of vulnerabilities or establish production readiness.
 
 **Practical exercise:** run `docker compose exec backend python -m unittest discover -s tests -p "test_*.py" -v` after each auth change. Explain the CSRF incident from [ERROR_LOG.md](ERROR_LOG.md) using symptom, hypothesis, evidence, fix and verification.
+
+
+## 15 — Step 25 applied frontend engineering lessons
+
+| Concept | Applied example / lesson |
+|---|---|
+| Compile-time vs runtime | TypeScript interfaces and Vite env declarations describe expected values; env.ts validates actual configuration. Generic JSON casts are not runtime validation. |
+| Public build configuration | VITE_ variables are bundled into browser code; never put secrets there. Production HTTPS validation can reject a local HTTP preview. |
+| ESM | import.meta.dirname and JSON import attributes replace incompatible Vite config syntax on Node 24.13.0. |
+| Module resolution | Relative paths and paths aliases differ from browser bare specifiers; dynamic dev import uses /src/config/env.ts. |
+| Fetch semantics | HTTP 401/422/404 resolve fetch promises; response.ok must be checked. Network errors reject. |
+| Generics and unknown | apiRequest<T> expresses caller contract; type guards narrow unknown validation errors. |
+| Cancellation | AbortController combines caller cancellation and timeout; finally removes listener and timer. Cancellation does not guarantee rollback. |
+| Service layer | authService maps domain actions to endpoints; UI does not repeat HTTP configuration. |
+| Context and custom hooks | AuthProvider shares user state; useAuth fails fast outside provider. |
+| useState vs useRef | State drives rendering; ref stores immediate mutable operation lock and controller without rerendering. |
+| useEffect and cleanup | Restore session on mount; cancel obsolete request and clear workspace timers on unmount. |
+| useCallback / useMemo | Stabilize callbacks and context value where dependencies are unchanged; not a guarantee of zero rerenders. |
+| Derived state | isAuthenticated derives from user; password checklist derives from input, not a second independent state. |
+| Controlled forms | React state tracks input; preventDefault avoids browser submit reload; confirm password is client-only. |
+| Separation of concerns | isLoading/sessionError for restoration, isSubmitting/error for mutations; ordinary form failures should not unmount the form. |
+| Union types and lifted state | AuthMode permits login/register only; parent switches children via callbacks. |
+| Conditional rendering | ProtectedRoute selects loading, error, guest or workspace; logout unmounts workspace. |
+| StrictMode | Development extra effect setup/cleanup exposes lifecycle bugs; cancelled initial me request can be expected. |
+| Acceptance testing | 17 manual browser checks verify user journeys; 25 backend tests verify API behavior independently. |
+
+### Interview practice
+
+**Why not store the session token in localStorage?** HttpOnly cookie limits script access to the token. Theme preferences are not authentication secrets. XSS can still issue authenticated requests.
+
+**Why separate session loading and submission?** A global loading flag would replace the form during login; a shared error flag could show a session outage for invalid credentials.
+
+**Why use a ref for the operation lock?** State updates are scheduled; a ref can guard a second invocation immediately before rendering. It does not solve every cross-tab or server race.
+
+**Why does the guard not replace backend authorization?** Client code can be bypassed; the API must independently validate sessions and resource ownership.
+
+**What is the difference between CORS and credentials include?** Fetch opts into credential transmission; the server must allow the exact browser origin and credentials for cross-origin response access.
+
+**What does a timeout mean for registration?** The client stopped waiting; the server may have committed the account. Do not assume retry is safe.
+
+**Why is a successful build insufficient?** Bundling verifies compilation, not real cookies, network availability, database state or browser interactions. The final acceptance checks exercise these paths.
+
+### Next exercises
+
+Explain the full browser-to-database login flow without notes. Reproduce a 401 guest state and a 422 validation response. Draw the provider/guard/service hierarchy. Next study multipart forms, media streams/codecs, FFmpeg subprocess safety, file ownership, job state transitions and CPU benchmarking.
 
 ---
 <div align="center">

@@ -13,7 +13,7 @@
 
 ---
 
-> Baseline: December 3, 2026. Based on recorded implementation and manual tests; not an independent source-code audit.
+> Updated: December 3, 2026 — Step 25 authentication checkpoint. Based on recorded implementation, terminal output and user-reported browser acceptance tests; not an independent source-code audit.
 
 ## 01 — Project timeline
 
@@ -29,13 +29,14 @@ flowchart TD
   H --> I[Engineering documentation]
   I --> J[Session configuration / CORS / CSRF]
   J --> T[Automated auth tests]
-  T -. Next .-> K[Frontend integration]
+  T --> K[Frontend integration]
   K -.-> L[AI creator tools]
   classDef done fill:#4c1d95,stroke:#c084fc,color:#fff
   classDef next fill:#831843,stroke:#f9a8d4,color:#fff,stroke-dasharray:5 5
   class A,B,C,D,E,F,G,H done
   class I,J,T done
-  class K,L next
+  class K done
+  class L next
 ```
 
 This is a logical development sequence reconstructed from recorded work. Exact dates for individual early steps are not available. The baseline commits were grouped by responsibility, not represented as original day-by-day coding timestamps.
@@ -53,7 +54,7 @@ This is a logical development sequence reconstructed from recorded work. Exact d
 | M07 | Central settings | Implemented and verified |
 | M08 | Git baseline | Pushed per terminal output |
 | M09 | Engineering docs | Baseline committed; checkpoint update in progress |
-| M10 | Browser security and UI integration | Backend middleware verified; UI pending |
+| M10 | Browser security and UI integration | Backend middleware and browser UI verified |
 | M12 | Automated authentication tests | 25/25 passed |
 | M11 | AI/media pipeline | Planned |
 
@@ -174,11 +175,11 @@ Review the diff before committing; do not paste the placeholder literally. Prefe
 
 | Priority | Item |
 |---|---|
-| High | Rate limiting and browser integration |
+| High | Rate limiting and production security hardening |
 | High | Dedicated test database and production security review |
 | Medium | Verification/reset flows, session cleanup, configuration logging review |
 | Medium | Fresh-clone reproducibility, backup and restore testing |
-| Low | Vite native-loader compatibility warning and updated agent documentation |
+| Low | Updated agent documentation and editor SDK verification |
 
 ## 10 — Journal entry template
 
@@ -227,6 +228,55 @@ docker compose exec backend python -m unittest discover -s tests -p "test_*.py" 
 **Step 24.7:** update five living documents. **Step 25:** inspect actual frontend files and build typed API client and auth state; preserve Figma design. **Step 26–27:** connect forms, protected routes and logout; verify real browser cookie persistence and error handling. Account management and social OAuth follow. No backend production readiness claim; rate limiting, HTTPS, verification/reset, test DB isolation, session cleanup and dependency review remain open.
 
 Evidence boundary: original frontend archive contains no current backend. Backend details rely on recorded implementation and user terminal outputs, not a fresh source audit.
+
+
+## 12 — Step 25 checkpoint: frontend authentication complete
+
+| Commit | Recorded change |
+|---|---|
+| `05997a1` | Previous five-document checkpoint (development log commit) |
+| `2e4810a` | Frontend API environment configuration |
+| `c31bace` | Vite environment typing |
+| `5855177` | Validated frontend environment module |
+| `c6d6889` | Remove deprecated TypeScript baseUrl |
+| `1c666c2` | Native-compatible Vite configuration |
+| `e3ba420` | Typed authentication API contracts |
+| `01d2851` | Generic API client |
+| `360fc5b` | Authentication service |
+| `959748c` | Initial AuthContext |
+| `ba5fac3` | useAuth hook |
+| `9f193ed` | Initial ProtectedRoute |
+| `0ae1214` | Login page |
+| `6f60827` | Registration page |
+| `58aee2c` | Separate session verification from operation state |
+| `c3c7dd5` | Isolate session errors from form errors |
+| `a281fe0` | AuthPage navigation |
+| `9b60055` | Mount AuthProvider at application root |
+| `33ebd05` | Integrate authentication with CreatorOS workspace |
+
+Commit descriptions are summaries, not necessarily verbatim subjects. Latest user terminal output confirmed HEAD and origin/main at `33ebd05`. No commit for this documentation update is claimed yet.
+
+| Stage | Implementation / evidence |
+|---|---|
+| 25.2–25.3 | Environment validation and typed contracts; tsc/build passed |
+| 25.4–25.5 | Fetch client and service; 6/6 client checks, 12/12 service checks reported |
+| 25.6–25.10 | Context, hook, guard, login and registration forms |
+| 25.11 | Corrected state separation and guard error handling |
+| 25.12–25.14 | Auth navigation, provider mount, protected Figma workspace; build 824ms |
+| 25.15 | 17/17 browser checks; 25/25 backend tests in 2.794s; both health checks healthy |
+| 25.16 | Five living documents updated; local review/commit pending |
+
+### Acceptance record
+
+- Login: guest screen, wrong password error, valid login, password visibility (4/4).
+- Registration: navigation, mismatch, minimum length, duplicate, new account, new account login (6/6).
+- Workspace: greeting, profile, refresh, sidebar, theme, logout, protected refresh (7/7).
+
+All 42 final test cases passed per user reports and terminal output. This is not a code coverage measurement. Earlier 25-test run in 3.344s remains historical evidence. No CI, browser automation or fresh-clone verification claimed.
+
+### Next milestone — Phase 3 media processing foundation
+
+Define upload limits and ownership, safe storage paths and cleanup; choose FFmpeg installation and inspect media streams; design processing job lifecycle and CPU resource limits before integrating Audio Lab. Queue and storage technologies remain undecided. Existing AI tools and analytics are mock UI. Production rate limiting, HTTPS, verification/reset, dedicated test DB, session cleanup and security review remain open.
 
 ---
 <div align="center">

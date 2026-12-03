@@ -167,7 +167,7 @@ sequenceDiagram
   A-->>C: Delete cookie
 ```
 
-Passwords use a slow memory-hard hash; random session tokens use SHA-256 because they already have high entropy. The raw token is sent in the cookie, not stored in the database. Login currently permits unverified active accounts. Session expiry is currently seven days. Cookie flags: HttpOnly, SameSite=Lax, Path=/, Secure=false for local HTTP. Centralized settings exist but the router and service still use hardcoded values at this baseline.
+Passwords use a slow memory-hard hash; random session tokens use SHA-256 because they already have high entropy. The raw token is sent in the cookie, not stored in the database. Login currently permits unverified active accounts. Session expiry is currently seven days. Cookie flags: HttpOnly, SameSite=Lax, Path=/, Secure=false for local HTTP. Session service, dependency and router now consume centralized settings directly; compatibility aliases removed.
 
 ## 07 — Architecture decision records
 
@@ -205,7 +205,7 @@ Candidate tools include FFmpeg and Faster Whisper. Queue, object storage, model 
 
 ## 09 — Security and operational gaps
 
-CORS and CSRF protection, rate limiting, verification/reset flows, session cleanup, HTTPS deployment, automated tests, backup/restore and observability are pending. CORS is not a substitute for CSRF protection. No production-readiness claim is made. Future uploads need size/type validation, isolated processing, ownership checks and retention controls.
+CORS, origin-based CSRF and 25 automated integration tests are implemented and verified locally. Rate limiting, verification/reset flows, session cleanup, HTTPS deployment, dedicated test database, backup/restore and observability remain pending. CORS is not a substitute for CSRF protection. No production-readiness claim is made. Future uploads need size/type validation, isolated processing, ownership checks and retention controls.
 
 ## 10 — Interview defense
 
@@ -216,6 +216,47 @@ CORS and CSRF protection, rate limiting, verification/reset flows, session clean
 **Why does logout revoke a database row?** Cookie deletion alone cannot invalidate a copied token.
 
 **Why did healthy PostgreSQL still fail?** Process readiness and credential validity are different checks; existing volume state retained a mismatched role password. See [DB-003](ERROR_LOG.md).
+
+
+## 11 — Implemented security pipeline and configuration
+
+```mermaid
+flowchart TD
+ C[HTTP client] --> O[CORS middleware]
+ O --> S[CSRF middleware]
+ S --> R[Auth router]
+ R --> V[Validation and auth services]
+ R --> U[Current user dependency]
+ U --> T[Session service]
+ V --> D[SQLAlchemy / PostgreSQL]
+ T --> D
+ classDef p fill:#581c87,stroke:#c084fc,color:#fff
+ class C,O,S,R,V,U,T,D p
+```
+
+CORS is outermost among user middleware; it handles preflight and decorates normal downstream responses. CSRF checks unsafe request origins before routes execute. Safe methods GET, HEAD, OPTIONS bypass CSRF. Development permits missing Origin and local API origins on port 8000; testing permits missing Origin; production requires the configured trusted origin for unsafe requests. Null and untrusted origins are rejected. CORS is not authentication and does not constrain non-browser clients.
+
+| Setting | Local value / constraint | Consumer |
+|---|---|---|
+| APP_ENV | development; development/testing/production | Settings validator, CSRF |
+| FRONTEND_ORIGIN | http://localhost:8443 | CORS, CSRF |
+| SESSION_EXPIRY_DAYS | 7; 1–30 | Session service, cookie max-age |
+| SESSION_COOKIE_NAME | creatoros_session | Router and dependency |
+| SESSION_COOKIE_SECURE | false locally; required true in production | Cookie creation/deletion |
+
+Configuration is cached per process; changes require process recreation or a new process. Expiry changes affect new sessions, not stored expiry timestamps. Two-day override verified at 48 hours. Cookie name override verified in OpenAPI. Login/me/logout return no-store. No raw session token stored in DB or localStorage design.
+
+## 12 — Testing architecture and additional ADRs
+
+| ADR | Decision | Trade-off |
+|---|---|---|
+| 009 | Direct centralized settings consumers | Remove duplicate aliases after compatible migration; restart processes for configuration changes. |
+| 010 | Exact-origin credentialed CORS plus origin-based CSRF | Browser access and unsafe request checks are separate; production clients must send trusted Origin. |
+| 011 | unittest + real HTTPX integration tests | No extra test dependency; requires running API and DB; not isolated from development DB. |
+
+`backend/tests/test_session_lifecycle.py` (5 cases) and `backend/tests/test_auth_regression.py` (20 cases) create unique temporary users and register cleanup callbacks. Foreign-key cascade removes associated sessions. Combined run 25/25 in 3.344 seconds, zero temporary users remaining. A crash can bypass cleanup. Dedicated DB, browser automation and CI remain future work.
+
+The frontend source archive supplied at this checkpoint is the original scaffold only; current backend architecture is reconstructed from implementation history and terminal verification, not independently audited source.
 
 ---
 <div align="center">

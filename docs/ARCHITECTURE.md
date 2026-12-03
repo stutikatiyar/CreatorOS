@@ -13,16 +13,16 @@
 
 ---
 
-> Baseline: December 3, 2026. Based on recorded implementation and manual tests; not an independent source-code audit.
+> Updated: December 3, 2026 — Step 25 authentication checkpoint. Based on recorded implementation, terminal output and user-reported browser acceptance tests; not an independent source-code audit.
 
 ## 01 — System boundaries
 
-CreatorOS is an AI-assisted creator platform under development. The current foundation consists of a React frontend scaffold and a Dockerized FastAPI authentication backend with PostgreSQL persistence. The frontend is not yet connected to the authentication API.
+CreatorOS is an AI-assisted creator platform under development. The current foundation consists of a React frontend scaffold and a Dockerized FastAPI authentication backend with PostgreSQL persistence. The frontend is connected to the authentication API; local registration, login, session restoration and logout are verified.
 
 ```mermaid
 flowchart LR
   U([Creator]) --> F[React 19 / Vite / Tailwind]
-  F -. Pending integration .-> A[FastAPI :8000]
+  F -->|Credentialed fetch| A[FastAPI :8000]
   T[Swagger / HTTP client] --> A
   A --> R[Auth router]
   R --> S[Auth and session services]
@@ -97,7 +97,7 @@ flowchart LR
     P --- V
   end
   H -->|127.0.0.1:8000| A
-  B -. Future API requests .-> A
+  B -->|Credentialed HTTP| A
   classDef purple fill:#4c1d95,stroke:#c084fc,color:#fff
   classDef teal fill:#164e63,stroke:#67e8f9,color:#fff
   class A,B,H purple
@@ -257,6 +257,53 @@ Configuration is cached per process; changes require process recreation or a new
 `backend/tests/test_session_lifecycle.py` (5 cases) and `backend/tests/test_auth_regression.py` (20 cases) create unique temporary users and register cleanup callbacks. Foreign-key cascade removes associated sessions. Combined run 25/25 in 3.344 seconds, zero temporary users remaining. A crash can bypass cleanup. Dedicated DB, browser automation and CI remain future work.
 
 The frontend source archive supplied at this checkpoint is the original scaffold only; current backend architecture is reconstructed from implementation history and terminal verification, not independently audited source.
+
+
+## 13 — Frontend authentication architecture (Step 25)
+
+```mermaid
+flowchart TD
+  M[main.tsx / StrictMode] --> P[AuthProvider]
+  P --> A[App / ProtectedRoute]
+  A -->|Guest| G[AuthPage]
+  G --> L[LoginPage]
+  G --> R[RegisterPage]
+  A -->|Authenticated| W[CreatorWorkspace]
+  A -->|Session failure| E[Retry screen]
+  L --> H[useAuth]
+  R --> H
+  W --> H
+  H --> P
+  P --> S[auth.service.ts]
+  S --> C[api-client.ts]
+  C --> F[FastAPI]
+  F --> D[(PostgreSQL)]
+  classDef p fill:#581c87,stroke:#c084fc,color:#fff
+  class M,P,A,G,L,R,W,H,S,C,F p
+```
+
+`env.ts` centralizes public frontend configuration; `auth.ts` defines typed request and response contracts. The API client handles transport; the service maps domain operations to endpoints. Context owns session state; the custom hook enforces provider usage. The route guard chooses loading, retry, guest or authenticated content. AuthPage switches forms through typed callback props without a router. App wraps the original Figma workspace, which unmounts on logout; local theme preference persists separately in localStorage. User name, email, initials and greeting use authenticated user data. Simulated upload timers are cleaned up on unmount; media processing is not implemented.
+
+| State | Responsibility |
+|---|---|
+| user / isAuthenticated | Public user object and derived authentication flag |
+| isLoading / sessionError | Session verification only |
+| isSubmitting / error | Login, registration and logout operations |
+| operationInProgress ref | Synchronous guard against overlapping mutations |
+| refreshController ref | Abort obsolete session verification |
+
+Separating verification and mutation state prevents a failed login from replacing the form with the session retry screen. StrictMode remains enabled. AbortController cancels client requests, not necessarily server execution. Cross-tab synchronization, automatic expiry reconciliation and ambiguous mutation outcomes remain unhandled.
+
+| ADR | Decision | Trade-off |
+|---|---|---|
+| 012 | Native Fetch and typed service layer | No Axios dependency; runtime response validation and multipart support remain future work |
+| 013 | Context + custom hook | Shared auth state without external store; provider changes can rerender consumers |
+| 014 | Separate verification and mutation state | Avoid form unmount on ordinary submission; more explicit state transitions |
+| 015 | State-based auth navigation | No router dependency; no deep links or browser history, refresh defaults to login |
+| 016 | Protected workspace boundary | Unmount resets local component state; backend authorization still mandatory for future resources |
+| 017 | HTTPS production frontend config | Local HTTP production preview may fail at runtime; development mode remains supported |
+
+Final local verification: 25 automated backend tests in 2.794s and 17 manual browser acceptance checks. Future media architecture in section 08 remains proposed; upload storage, ownership, worker isolation, queue and model decisions are not implemented.
 
 ---
 <div align="center">

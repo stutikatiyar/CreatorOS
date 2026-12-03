@@ -117,7 +117,14 @@ flowchart TD
 | GIT-003 | Source ZIP accidentally staged | Git | Resolved |
 | GIT-004 | Git rejected removal of staged configuration | Git | Resolved through retention |
 | GIT-005 | Figma metadata dependency discovered | Build | Prevented |
-| BUILD-001 | Future Vite native configuration compatibility | Build | Open warning |
+| BUILD-001 | Future Vite native configuration compatibility (FE-003 alias) | Build | Resolved |
+| FE-001 | Deprecated TypeScript baseUrl | Build | Resolved |
+| FE-002 | Editor and project TypeScript version mismatch | Tooling | CLI verified; editor selection unconfirmed |
+| FE-004 | Duplicate Vite dev process | Runtime | Recovery verified by browser tests |
+| FE-005 | Browser bare module specifier | Testing | Resolved |
+| DEV-001 | Pylance pwdlib import diagnostic | Tooling | Runtime verified; editor diagnostic unconfirmed |
+| API-003 | OpenAPI validation schema differs from sanitized response | API | Deferred |
+| FE-006 | Shared auth loading/error state | UI design | Corrected and browser verified |
 | DEP-001 | Starlette TestClient deprecation | Dependencies | Investigated; deferred |
 | SEC-001 | CSRF middleware not registered | Security integration | Resolved |
 
@@ -1769,7 +1776,7 @@ In CreatorOS, Vite directly imports a file from `.figma/`, so excluding the enti
 ## BUILD-001 — Future Vite Native Configuration Compatibility
 
 ![Severity](https://img.shields.io/badge/SEVERITY-LOW-0891B2?style=flat-square)
-![Status](https://img.shields.io/badge/STATUS-OPEN_WARNING-D97706?style=flat-square)
+![Status](https://img.shields.io/badge/STATUS-RESOLVED-059669?style=flat-square)
 
 ### Context
 
@@ -1822,7 +1829,7 @@ import siteConfiguration from "./.figma/make/site.json" with {
 };
 ```
 
-These are proposed changes, not changes already applied to CreatorOS.
+These were proposed at the original checkpoint; Step 25 implemented and verified them (see follow-up below).
 
 They require verification against the existing TypeScript configuration, Node.js version and Figma Make build tooling.
 
@@ -2215,7 +2222,7 @@ mindmap
 
 | Item | Current State |
 |---|---|
-| Vite native configuration compatibility | Open warning |
+| Vite native configuration compatibility | Resolved; explicit native build passed |
 | Centralized session expiry integration | Implemented and verified |
 | Centralized session cookie integration | Implemented and verified |
 | CORS middleware | Implemented and verified |
@@ -2377,6 +2384,59 @@ The final regression test commit emitted `CRLF will be replaced by LF the next t
 Invalid expiry configuration (0 days) raised the expected Pydantic validation error; production with insecure cookies was rejected. Missing/invalid/expired/revoked cookies and inactive accounts returned 401; untrusted unsafe origins returned 403; invalid registration returned 422; duplicate registration returned 409. These are successful negative tests, not bugs.
 
 Combined automated run: **25 tests in 3.344s, OK**. Two-day expiry override: **48.0 hours, PASSED**. Temporary user count: **0**. Test suites use development DB records; abrupt interruption can leave fixtures behind. No independent security audit or CI execution is claimed.
+
+
+# 12 — Step 25 frontend and tooling incidents
+
+## FE-001 — Deprecated TypeScript baseUrl
+
+Observed editor diagnostic: `Option 'baseUrl' is deprecated and will stop functioning in TypeScript 7.0. Specify compilerOption "ignoreDeprecations": "6.0" to silence this error.` The project used a relative paths alias; removed only `baseUrl` from tsconfig.json, retained `paths`. Did not suppress the warning. `pnpm exec tsc --noEmit` and build passed; commit `c6d6889`. Lesson: remove obsolete configuration when supported rather than silence migration diagnostics.
+
+## FE-002 — Editor/compiler mismatch
+
+VS Code bundled TypeScript 6.0.3 while project CLI used 5.9.3. Multi-root workspace pointed to the parent directory rather than the project. Corrected workspace root; attempted absolute typescript.tsdk, which showed an editor underline; advised removing that setting and selecting workspace SDK after reload. Exact underline cause not established. `Test-Path node_modules/typescript/lib/tsserver.js` returned True; CLI type check/build passed. Final editor SDK selection not confirmed. No source commit for workspace-local settings.
+
+## BUILD-001 / FE-003 — Native Vite config follow-up
+
+Original warning identified `__dirname` and JSON import without attributes. Node v24.13.0; changed three `__dirname` references to `import.meta.dirname` and added `with { type: "json" }` to the site.json import. Preserved Figma plugins and metadata. Four-line diff, commit `1c666c2`. Normal build and type check passed; explicit `pnpm exec vite build --configLoader native` built 2,200 modules in 574ms without the warning. No warning suppression. Fresh-clone build still unverified.
+
+## FE-004 — Duplicate Vite process lock (recurring)
+
+```text
+Error: Found another Vite dev process for this project at http://localhost:8443/ (PID 28644).
+Pass --bypass-lock to bypass this check.
+```
+
+First occurrence: Get-Process and CIM command line confirmed the existing Node/Vite process; stopped PID 28644 and subsequently verified browser module import. Recurrence after dashboard integration: same message with PID 30284, plugin `vite:command-lock`, hook `configureServer`, ELIFECYCLE exit 1. Production build had already passed in 824ms. Root cause: another dev server held the project lock, not a TypeScript compilation error. Reuse the existing server or verify its identity before stopping it and restarting. Do not bypass the lock unnecessarily.
+
+```powershell
+Get-CimInstance Win32_Process -Filter "ProcessId = 30284" | Select-Object ProcessId,CommandLine
+# Only after confirming this is the intended Vite process:
+Stop-Process -Id 30284
+pnpm dev
+```
+
+PIDs are historical; discover the current PID before reuse. Exact restart output for recurrence not retained, but subsequent 17/17 browser checks establish usable frontend recovery. No source change required.
+
+## FE-005 — Browser module resolution
+
+`await import("src/config/env.ts")` produced `Uncaught TypeError: Failed to resolve module specifier 'src/config/env.ts'`. Browser interpreted it as a bare specifier. `await import("/src/config/env.ts")` worked on Vite dev server; env object printed and Object.isFrozen returned true. Console undefined completion is normal. No code change. This dev-server path is not a production module URL.
+
+## DEV-001 — Pylance pwdlib diagnostic
+
+`Import "pwdlib" could not be resolved` (reportMissingImports), security.py line 4. Docker import passed; native pip show reported pwdlib 0.4.2 in backend/venv/Lib/site-packages. Likely editor interpreter mismatch, distinct from ENV-002 native Argon2 DLL restriction. Selected backend/venv/Scripts/python.exe and advised reload. User reported completion; disappearance of diagnostic not explicitly verified. No dependency or source change required on available evidence.
+
+## API-003 — OpenAPI schema discrepancy
+
+Existing API-001 is reserved for PowerShell JSON formatting; this separate incident uses API-003. Swagger validation schema advertises optional input and ctx, but custom validation handler emits only loc/msg/type. Actual 422 response verified sanitized. No runtime regression; align schema later without exposing raw passwords. Logout response model also remains implicit. Deferred.
+
+## FE-006 — Shared authentication state design flaw
+
+Code review identified that the initial AuthContext used shared isLoading/error for session verification and form operations. Guard could unmount forms during submission or replace wrong-password feedback with an outage screen. This was a predicted integration flaw, not a captured runtime failure. Split isLoading/sessionError from isSubmitting/error; guard consumes sessionError only. Commits `58aee2c`, `c3c7dd5`. Final browser checks confirmed wrong-password feedback, registration, login, refresh and logout. Operation ref and AbortController reduce overlapping client work; do not claim all races eliminated.
+
+## Final verification and remaining debt
+
+Expected 401, 404, 409 and 422 responses during negative checks are not defects. API client 6/6, auth service 12/12 reported; final backend 25 tests in 2.794s OK; browser 17/17 reported; both health checks healthy. DEP-001 remains deferred. Production HTTPS, rate limiting, verification/reset, dedicated test database, session cleanup, schema alignment and fresh-clone verification remain open. No real credentials included in this update.
 
 ---
 

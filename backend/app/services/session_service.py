@@ -13,25 +13,23 @@ from app.core.security import (
 )
 
 
-# Temporary compatibility alias.
-# The authentication router currently imports this constant.
-# It will be removed after the router is updated in Step 24.3.
-SESSION_EXPIRY_DAYS = settings.SESSION_EXPIRY_DAYS
-
-
-def create_session(db: Session, user_id: UUID) -> str:
+def create_session(
+    db: Session,
+    user_id: UUID,
+) -> str:
     """
-    Create a new authentication session for a user.
+    Create a new authentication session.
 
-    The raw session token is returned to the caller,
-    while only its SHA-256 hash is stored in the database.
+    Return the raw session token while storing
+    only its SHA-256 hash in the database.
     """
 
     token = generate_session_token()
-
     token_hash = hash_session_token(token)
 
-    expires_at = datetime.now(timezone.utc) + timedelta(
+    expires_at = datetime.now(
+        timezone.utc
+    ) + timedelta(
         days=settings.SESSION_EXPIRY_DAYS
     )
 
@@ -57,8 +55,8 @@ def get_valid_session(
     token: str,
 ) -> UserSession | None:
     """
-    Retrieve a session only if its token matches,
-    it has not been revoked, and it has not expired.
+    Retrieve a session only when its token matches,
+    it has not expired, and it has not been revoked.
     """
 
     token_hash = hash_session_token(token)
@@ -66,15 +64,22 @@ def get_valid_session(
     statement = select(UserSession).where(
         UserSession.token_hash == token_hash,
         UserSession.revoked_at.is_(None),
-        UserSession.expires_at > datetime.now(timezone.utc),
+        UserSession.expires_at > datetime.now(
+            timezone.utc
+        ),
     )
 
-    return db.execute(statement).scalar_one_or_none()
+    return db.execute(
+        statement
+    ).scalar_one_or_none()
 
 
-def revoke_session(db: Session, token: str) -> bool:
+def revoke_session(
+    db: Session,
+    token: str,
+) -> bool:
     """
-    Revoke an active session to prevent future token reuse.
+    Revoke an active authentication session.
     """
 
     session = get_valid_session(db, token)
@@ -82,7 +87,9 @@ def revoke_session(db: Session, token: str) -> bool:
     if session is None:
         return False
 
-    session.revoked_at = datetime.now(timezone.utc)
+    session.revoked_at = datetime.now(
+        timezone.utc
+    )
 
     try:
         db.commit()

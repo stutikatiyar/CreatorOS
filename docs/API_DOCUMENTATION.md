@@ -81,7 +81,7 @@ Set-Cookie: creatoros_session=<opaque-token>; HttpOnly; Max-Age=604800; Path=/; 
 Cache-Control: no-store
 ```
 
-Secure is disabled in the current local implementation. The centralized settings validator exists, but the auth consumers still need to use those settings.
+Secure is disabled for local HTTP; production requires it. Cookie name, expiry and Secure now come from centralized settings.
 
 ## 05 — Current user
 
@@ -149,6 +149,7 @@ Database connectivity failure returns 503 with `{"detail":"Database connection f
 | 401 | Authentication required. |
 | 401 | Invalid or expired session. |
 | 401 | Invalid or inactive account. |
+| 403 | CSRF validation failed. |
 | 409 | An account with this email already exists. |
 | 422 | Array of validation errors |
 | 503 | Database connection failed |
@@ -201,10 +202,10 @@ docker compose exec backend python -c "import httpx; r=httpx.get('http://127.0.0
 | Logout | 200 | Passed |
 | Replay revoked token | 401 | Passed |
 | Repeat logout | 200 | Passed |
-| Expired session | 401 | Pending explicit test |
-| Inactive account | 401 | Pending explicit test |
-| CORS preflight | Allowed origin only | Pending implementation |
-| CSRF rejection | Reject unauthorized unsafe origins | Pending implementation |
+| Expired session | 401 | Passed |
+| Inactive account | 401 | Passed |
+| CORS preflight | Allowed origin only | Passed |
+| CSRF rejection | Reject unauthorized unsafe origins | Passed |
 
 These are manual historical results, not automated CI coverage. The new PowerShell example above has not been executed in this documentation session.
 
@@ -220,7 +221,32 @@ if (!response.ok) throw new Error(`Request failed: ${response.status}`);
 const user = await response.json();
 ```
 
-Requires credentialed CORS with the exact frontend origin and appropriate CSRF protection for unsafe operations. Do not store the session token in localStorage. Future OAuth, media, transcription and creator analytics endpoints are not current API contracts.
+Credentialed CORS and origin-based CSRF are now implemented and locally verified; browser integration is pending. Do not store the session token in localStorage. Future OAuth, media, transcription and creator analytics endpoints are not current API contracts.
+
+
+## 12 — Current security contract (Step 24 complete)
+
+- Browser origin: `http://localhost:8443`; API: `http://localhost:8000`. Use `credentials: "include"` for cookie requests. Keep hostname consistent.
+- CORS permits credentials, GET/POST/PUT/PATCH/DELETE/OPTIONS and Content-Type from the configured frontend origin. Trusted preflight returns 200; untrusted preflight returns 400 without allow-origin.
+- Unsafe requests with untrusted or null Origin return 403 with `{"detail":"CSRF validation failed."}` and no-store. Development permits absent Origin and local API origins; testing permits absent Origin; production requires trusted Origin. Safe methods bypass CSRF.
+- Cookie defaults: creatoros_session, HttpOnly, SameSite=Lax, Path=/, max-age 604800 seconds, Secure=false locally. Production settings require Secure=true. Login, me and logout return Cache-Control: no-store. Registration does not automatically log in.
+- Expired/revoked tokens: 401 Invalid or expired session. Inactive account with valid session: 401 Invalid or inactive account. Inactive login: generic credential error. Logout revokes server-side token and deletes cookie; repeated logout returns 200.
+
+## 13 — Automated verification record
+
+```powershell
+docker compose exec backend python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+| Suite / check | Actual result |
+|---|---|
+| Session lifecycle | 5/5, 0.972s independently |
+| Auth regression | 20/20, 2.399s independently |
+| Combined | 25/25, 3.344s, OK |
+| Expiry override | 48.0 hours |
+| Fixture cleanup | 0 remaining temporary users |
+
+Regression cases: registration, duplicate, invalid email, short password, password storage, wrong password, nonexistent account, login cookie security, session token storage, missing cookie, invalid cookie, authenticated profile, logout/replay, repeated logout, trusted/untrusted preflight, untrusted registration/logout, null origin and DB health. Lifecycle cases: valid, expired, revoked, inactive account and inactive login. No browser or deployed HTTPS test is implied.
 
 ---
 <div align="center">

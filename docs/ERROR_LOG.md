@@ -118,6 +118,8 @@ flowchart TD
 | GIT-004 | Git rejected removal of staged configuration | Git | Resolved through retention |
 | GIT-005 | Figma metadata dependency discovered | Build | Prevented |
 | BUILD-001 | Future Vite native configuration compatibility | Build | Open warning |
+| DEP-001 | Starlette TestClient deprecation | Dependencies | Investigated; deferred |
+| SEC-001 | CSRF middleware not registered | Security integration | Resolved |
 
 ---
 
@@ -1907,8 +1909,8 @@ CreatorOS intentionally rejects invalid requests as part of its authentication a
 | Logout | HTTP 200 | Passed |
 | Reuse revoked token | HTTP 401 | Passed |
 | Repeated logout | HTTP 200 | Passed |
-| Explicit expired-session test | HTTP 401 | Pending |
-| Explicit inactive-account test | HTTP 401 | Pending |
+| Explicit expired-session test | HTTP 401 | Passed |
+| Explicit inactive-account test | HTTP 401 | Passed |
 
 These are historical manual development checks, not automated CI results.
 
@@ -1980,7 +1982,7 @@ The production settings validation was successfully exercised.
 
 ### Important Limitation
 
-The settings validator is implemented, but the authentication router still requires integration with the centralized cookie configuration.
+The settings validator and authentication router now use centralized cookie configuration; local HTTP and simulated production settings are distinct. Real deployed HTTPS remains unverified.
 
 The existence of this validator alone does not prove that the authentication implementation is production-ready.
 
@@ -2214,13 +2216,13 @@ mindmap
 | Item | Current State |
 |---|---|
 | Vite native configuration compatibility | Open warning |
-| Centralized session expiry integration | Pending |
-| Centralized session cookie integration | Pending |
-| CORS middleware | Pending |
-| CSRF protection | Pending |
-| Automated authentication tests | Pending |
-| Explicit expired-session regression test | Pending |
-| Explicit inactive-account regression test | Pending |
+| Centralized session expiry integration | Implemented and verified |
+| Centralized session cookie integration | Implemented and verified |
+| CORS middleware | Implemented and verified |
+| CSRF protection | Implemented and verified |
+| Automated authentication tests | Implemented and verified |
+| Explicit expired-session regression test | Implemented and verified |
+| Explicit inactive-account regression test | Implemented and verified |
 | Expired and revoked session cleanup | Pending |
 | Rate limiting | Pending |
 | Fresh-clone reproducibility verification | Pending |
@@ -2316,6 +2318,65 @@ stateDiagram-v2
 
     Resolved --> [*]
 ```
+
+
+# 11 — Authentication hardening incidents (December 3, 2026)
+
+## DEP-001 — Starlette TestClient deprecation
+
+**Observed warning** (during TestClient execution):
+
+```text
+StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+```
+
+Investigation: `docker compose exec backend python -m pip show fastapi starlette httpx` reported FastAPI 0.165.0, Starlette 1.10.0 and HTTPX 0.29.0. `docker compose exec backend python -m pip check` returned `No broken requirements found.` A deprecation is not a dependency resolution failure. The metadata check does not guarantee runtime compatibility.
+
+**Decision:** retain existing requirements; use HTTPX against the running backend with standard-library unittest. Both suites passed without the TestClient warning. This avoids the affected path, not a permanent dependency fix. Review supported TestClient transport and lock dependencies later.
+
+## SEC-001 — CSRF middleware passed component tests but was absent from the application
+
+**Symptoms:** standalone middleware tests passed, yet runtime inspection of `main.app` returned `Middleware order: ['CORSMiddleware']` followed by `AssertionError`.
+
+```powershell
+docker compose exec backend python -c "from main import app; names=[m.cls.__name__ for m in app.user_middleware]; print('Middleware order:',names); assert names==['CORSMiddleware','CSRFMiddleware']"
+Select-String -Path backend/main.py -Pattern "CSRFMiddleware"
+```
+
+The source search returned no matches. Inspection of the actual file confirmed the missing import and registration, not merely a stale container. Earlier completion had been assumed without runtime evidence.
+
+**Resolution:** import `CSRFMiddleware` from `app.middleware.csrf`; register it before adding `CORSMiddleware` (last added is outermost among these user middleware). Rebuild with `docker compose up -d --build backend`. Commit `fc4a641`.
+
+```mermaid
+flowchart LR
+ A[Standalone tests pass] --> B[Runtime assertion fails]
+ B --> C[Inspect main.py]
+ C --> D[Register CSRF and rebuild]
+ D --> E[Verify middleware order and HTTP behavior]
+ classDef p fill:#581c87,stroke:#c084fc,color:#fff
+ class A,B,C,D,E p
+```
+
+| Integration check | Actual result |
+|---|---|
+| Middleware order | CORSMiddleware, CSRFMiddleware |
+| Untrusted login | 403, CSRF validation failed. |
+| Trusted empty login | 422 with trusted CORS header |
+| Database health | healthy / PostgreSQL / successful |
+| Trusted preflight | 200 |
+| Login, rejected logout, me, trusted logout, me | 200 / 403 / 200 / 200 / 401 |
+
+No data loss observed. Prevention: inspect runtime wiring and assert behavior at the application boundary; rebuild when Docker copies source at build time. A successful component test does not establish integration.
+
+## GIT-002 — Follow-up observation
+
+The final regression test commit emitted `CRLF will be replaced by LF the next time Git touches it`. Commit and push succeeded; working tree was clean. This is informational normalization, not a failed build or a new incident.
+
+## Expected negative checks — final checkpoint
+
+Invalid expiry configuration (0 days) raised the expected Pydantic validation error; production with insecure cookies was rejected. Missing/invalid/expired/revoked cookies and inactive accounts returned 401; untrusted unsafe origins returned 403; invalid registration returned 422; duplicate registration returned 409. These are successful negative tests, not bugs.
+
+Combined automated run: **25 tests in 3.344s, OK**. Two-day expiry override: **48.0 hours, PASSED**. Temporary user count: **0**. Test suites use development DB records; abrupt interruption can leave fixtures behind. No independent security audit or CI execution is claimed.
 
 ---
 

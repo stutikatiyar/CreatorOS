@@ -27,13 +27,15 @@ flowchart TD
   F --> G[Configuration and database debugging]
   G --> H[Git baseline and build verification]
   H --> I[Engineering documentation]
-  I -. Next .-> J[Session configuration / CORS / CSRF]
-  J -.-> K[Frontend integration and automated tests]
+  I --> J[Session configuration / CORS / CSRF]
+  J --> T[Automated auth tests]
+  T -. Next .-> K[Frontend integration]
   K -.-> L[AI creator tools]
   classDef done fill:#4c1d95,stroke:#c084fc,color:#fff
   classDef next fill:#831843,stroke:#f9a8d4,color:#fff,stroke-dasharray:5 5
   class A,B,C,D,E,F,G,H done
-  class I,J,K,L next
+  class I,J,T done
+  class K,L next
 ```
 
 This is a logical development sequence reconstructed from recorded work. Exact dates for individual early steps are not available. The baseline commits were grouped by responsibility, not represented as original day-by-day coding timestamps.
@@ -48,10 +50,11 @@ This is a logical development sequence reconstructed from recorded work. Exact d
 | M04 | Pydantic schemas and Argon2id | Implemented; manual checks passed |
 | M05 | Registration and credential authentication | Implemented; manual checks passed |
 | M06 | Server-side sessions and auth routes | Implemented; manual checks passed |
-| M07 | Central settings | Partial: auth consumers pending |
+| M07 | Central settings | Implemented and verified |
 | M08 | Git baseline | Pushed per terminal output |
-| M09 | Engineering docs | In progress; commits to be verified |
-| M10 | Browser security and UI integration | Pending |
+| M09 | Engineering docs | Baseline committed; checkpoint update in progress |
+| M10 | Browser security and UI integration | Backend middleware verified; UI pending |
+| M12 | Automated authentication tests | 25/25 passed |
 | M11 | AI/media pipeline | Planned |
 
 ## 03 — Implementation journal
@@ -90,7 +93,7 @@ Initialized local Git repository, grouped existing implementation into logical c
 | `a89a455` | chore(tooling): add development toolchain and coding agent configuration |
 | `3b94f64` | chore(frontend): preserve Figma Make build and deployment configuration |
 
-Documentation commit IDs are not yet confirmed in the available terminal history. Verify with `git log --oneline` and append actual hashes rather than inventing them.
+Documentation baseline and subsequent commits are recorded in section 11.
 
 ## 05 — Verified baseline evidence
 
@@ -107,7 +110,7 @@ Documentation commit IDs are not yet confirmed in the available terminal history
 
 Filename screening is not a complete secret audit. Build timing is a single local observation, not a benchmark. A clean-clone build has not been confirmed.
 
-## 06 — Current sprint: Step 24
+## 06 — Completed sprint: Step 24
 
 ```mermaid
 flowchart LR
@@ -121,13 +124,13 @@ flowchart LR
   class A,B,C,D,E,F,G p
 ```
 
-- [ ] Replace hardcoded session expiry with settings.SESSION_EXPIRY_DAYS.
-- [ ] Replace hardcoded cookie alias with settings.SESSION_COOKIE_NAME.
-- [ ] Use settings.SESSION_COOKIE_SECURE for cookie creation and deletion.
-- [ ] Add exact-origin credentialed CORS middleware.
-- [ ] Add appropriate CSRF defenses before browser integration.
-- [ ] Rebuild backend and run auth regression tests.
-- [ ] Verify allowed and rejected origins, explicit expiry and inactive accounts.
+- [x] Replace hardcoded session expiry with settings.SESSION_EXPIRY_DAYS.
+- [x] Replace hardcoded cookie alias with settings.SESSION_COOKIE_NAME.
+- [x] Use settings.SESSION_COOKIE_SECURE for cookie creation and deletion.
+- [x] Add exact-origin credentialed CORS middleware.
+- [x] Add appropriate CSRF defenses before browser integration.
+- [x] Rebuild backend and run auth regression tests.
+- [x] Verify allowed and rejected origins, explicit expiry and inactive accounts.
 
 Coordinate the first three file changes before rebuilding: removing exported constants while other modules still import them would temporarily break startup. Commit compatible changes together if necessary, or retain compatibility aliases until consumers are migrated.
 
@@ -171,8 +174,8 @@ Review the diff before committing; do not paste the placeholder literally. Prefe
 
 | Priority | Item |
 |---|---|
-| High | Centralized auth settings, CSRF, rate limiting and browser integration |
-| High | Automated auth tests and production security review |
+| High | Rate limiting and browser integration |
+| High | Dedicated test database and production security review |
 | Medium | Verification/reset flows, session cleanup, configuration logging review |
 | Medium | Fresh-clone reproducibility, backup and restore testing |
 | Low | Vite native-loader compatibility warning and updated agent documentation |
@@ -180,6 +183,50 @@ Review the diff before committing; do not paste the placeholder literally. Prefe
 ## 10 — Journal entry template
 
 Record date, milestone, objective, exact files changed, design decision, implementation, tests and actual outputs, encountered incidents, commit hash, remaining blockers and next action. Update Architecture for design changes, API Documentation for contract changes, Learning Log for concepts and Error Log for failures.
+
+
+## 11 — Step 24 checkpoint — December 3, 2026
+
+| Commit | Purpose |
+|---|---|
+| `ffef5c7` | README visual architecture (full subject not retained) |
+| `0588042` | Debugging documentation |
+| `0fc7af2` | Architecture documentation |
+| `f1ff057` | Learning documentation |
+| `60262c9` | API documentation |
+| `3325b08` | Development documentation |
+| `7ac2e1e` | Centralize session expiration configuration |
+| `1352473` | Centralize session cookie dependency configuration |
+| `9495d9d` | Centralize authentication cookie security settings |
+| `89f58ac` | Configure credentialed CORS middleware |
+| `4d635af` | Initialize security middleware package |
+| `50c69e9` | Implement origin-based CSRF middleware |
+| `227d574` | Remove obsolete session expiry compatibility alias |
+| `fc4a641` | Integrate CSRF middleware into application pipeline |
+| `1a91bda` | Remove obsolete session cookie compatibility alias |
+| `0727171` | Add automated session lifecycle integration tests |
+| `d48d887` | Add comprehensive authentication and security regression suite |
+
+Final terminal output confirmed HEAD and origin/main at `d48d887`, clean working tree, and all three files in backend/tests tracked. Earlier baseline hashes are retained from recorded history; no new documentation commit is claimed until user commits these files.
+
+| Stage | Files / result |
+|---|---|
+| 24.1–24.3 | session_service.py, dependencies.py, routers/auth.py — settings integration |
+| 24.4 | main.py — credentialed CORS |
+| 24.5A | middleware/__init__.py, csrf.py — six component checks passed |
+| 24.5B | main.py — missing registration diagnosed, fixed, six integration checks passed |
+| 24.6A–B | Remove aliases; custom cookie OpenAPI and auth lifecycle passed |
+| 24.6C | tests/__init__.py, test_session_lifecycle.py — 5/5 in 0.972s |
+| 24.6D | test_auth_regression.py — 20/20 in 2.399s |
+| Final | Combined 25/25 in 3.344s; 48-hour expiry override; zero temporary users |
+
+```powershell
+docker compose exec backend python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+**Step 24.7:** update five living documents. **Step 25:** inspect actual frontend files and build typed API client and auth state; preserve Figma design. **Step 26–27:** connect forms, protected routes and logout; verify real browser cookie persistence and error handling. Account management and social OAuth follow. No backend production readiness claim; rate limiting, HTTPS, verification/reset, test DB isolation, session cleanup and dependency review remain open.
+
+Evidence boundary: original frontend archive contains no current backend. Backend details rely on recorded implementation and user terminal outputs, not a fresh source audit.
 
 ---
 <div align="center">

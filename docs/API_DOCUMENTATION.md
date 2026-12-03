@@ -13,7 +13,7 @@
 
 ---
 
-> Baseline: December 3, 2026. Based on recorded implementation and manual tests; not an independent source-code audit.
+> Updated: December 3, 2026 — Step 25 authentication checkpoint. Based on recorded implementation, terminal output and user-reported browser acceptance tests; not an independent source-code audit.
 
 ## 01 — API overview
 
@@ -209,9 +209,9 @@ docker compose exec backend python -c "import httpx; r=httpx.get('http://127.0.0
 
 These are manual historical results, not automated CI coverage. The new PowerShell example above has not been executed in this documentation session.
 
-## 11 — Future frontend integration
+## 11 — Implemented frontend integration
 
-Proposed client call, not yet wired:
+Illustrative equivalent of the implemented credentialed API client:
 
 ```typescript
 const response = await fetch('http://localhost:8000/api/auth/me', {
@@ -221,7 +221,7 @@ if (!response.ok) throw new Error(`Request failed: ${response.status}`);
 const user = await response.json();
 ```
 
-Credentialed CORS and origin-based CSRF are now implemented and locally verified; browser integration is pending. Do not store the session token in localStorage. Future OAuth, media, transcription and creator analytics endpoints are not current API contracts.
+Credentialed CORS and origin-based CSRF are now implemented and locally verified; browser integration passed 17 manual acceptance checks. Do not store the session token in localStorage. Future OAuth, media, transcription and creator analytics endpoints are not current API contracts.
 
 
 ## 12 — Current security contract (Step 24 complete)
@@ -247,6 +247,41 @@ docker compose exec backend python -m unittest discover -s tests -p "test_*.py" 
 | Fixture cleanup | 0 remaining temporary users |
 
 Regression cases: registration, duplicate, invalid email, short password, password storage, wrong password, nonexistent account, login cookie security, session token storage, missing cookie, invalid cookie, authenticated profile, logout/replay, repeated logout, trusted/untrusted preflight, untrusted registration/logout, null origin and DB health. Lifecycle cases: valid, expired, revoked, inactive account and inactive login. No browser or deployed HTTPS test is implied.
+
+
+## 14 — Step 25 frontend API consumption
+
+| File | Contract / responsibility |
+|---|---|
+| `src/config/env.ts` | Validate VITE_API_BASE_URL, require HTTPS in production mode, normalize trailing slash |
+| `src/types/auth.ts` | UserRegisterRequest, UserLoginRequest, UserResponse, LogoutResponse |
+| `src/lib/api-client.ts` | Generic JSON fetch wrapper; credentials include; 15-second default timeout; caller cancellation; reject redirects |
+| `src/services/auth.service.ts` | register, login, getCurrentUser, logout |
+| `src/context/AuthContext.tsx` | Restore session on mount, track user, coordinate auth operations |
+
+The browser automatically handles the HttpOnly cookie; the client never reads or stores the raw token. Registration returns a user but does not authenticate; the UI directs the user to sign in. A 401 during session restoration is a guest state, not a service outage. A 401 during login is a form error. Other restoration failures display a retry screen.
+
+| Client error | Meaning |
+|---|---|
+| ApiError | HTTP failure; status and sanitized validationErrors available |
+| ApiNetworkError | Fetch failed, including connectivity or browser CORS failure |
+| ApiTimeoutError | Client deadline exceeded; server work may still have happened |
+| ApiResponseError | Successful response missing valid JSON |
+| AbortError | Caller cancelled request |
+
+TypeScript generic return types do not validate runtime response shape. This client is JSON-only; multipart uploads, streaming, empty successful responses and retries require separate design. Do not automatically retry mutations after ambiguous network failures. The OpenAPI validation schema still advertises optional input/ctx although the actual handler strips them (API-003); logout has no explicit response model.
+
+## 15 — Final verification, Step 25
+
+| Evidence | Result |
+|---|---|
+| API client browser checks | 6/6 (health, DB health, 404, 422, invalid endpoint, cancellation) |
+| Auth service browser checks | 12/12 reported by user |
+| Final backend regression rerun | 25 tests in 2.794s, OK |
+| Final backend and DB health | healthy / healthy |
+| Browser acceptance | 17/17 reported by user |
+
+The final browser checks cover login, wrong password, visibility toggle, registration navigation, password mismatch and minimum length, duplicate email, new account registration/login, greeting/profile, refresh persistence, sidebar, theme, logout and protected refresh. The final 42 cases combine 25 automated backend tests and 17 manual browser checks; earlier component checks are separate, not additional coverage claims. No new backend endpoint was introduced by Step 25. No deployed HTTPS or automated browser suite was verified.
 
 ---
 <div align="center">

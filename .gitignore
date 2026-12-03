@@ -1,0 +1,85 @@
+# Frontend dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+.cache/
+.vite/
+vite.config.*.timestamp-*
+*.tsbuildinfo
+
+# Environment variables and secrets
+.env*
+!.env.example
+
+# Logs
+*-debug.log*
+logs/
+*.log
+
+# Python virtual environments
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+
+# Python cache and compiled files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Python testing and development
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Temporary files
+.claude-replay.*
+.tmp-*
+
+# Figma-generated files
+/.figma/design-context/
+
+# Platform-managed agentplat state, not project source. In the
+# client-initiated single-repo workspace layout (make's `Path: "."` spec) the
+# repo root IS the workspace root, so these land inside this repo rather than
+# beside it.
+/.plugins/
+/.opencode-skills/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+# IDE-specific local settings
+.vscode/
+.idea/
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Database backups
+*.dump
+*.backup
+
+# Local Docker data
+postgres_data/
+
+# Original downloaded source archive
+/creatoros-source.zip
+
+# Downloaded source archives
+/creatoros-source.zip
+/public/CreatorOS-complete-source.zip

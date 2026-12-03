@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
 from app.database import get_db
+from app.middleware.csrf import CSRFMiddleware
 from app.routers.auth import router as auth_router
 
 
@@ -35,7 +36,17 @@ app = FastAPI(
 
 
 # --------------------------------------------------
+# CSRF Protection
+# --------------------------------------------------
+
+app.add_middleware(CSRFMiddleware)
+
+
+# --------------------------------------------------
 # CORS Configuration
+#
+# Register CORS after CSRF so that CORS becomes
+# the outermost user middleware.
 # --------------------------------------------------
 
 app.add_middleware(

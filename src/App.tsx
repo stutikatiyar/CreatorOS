@@ -39,6 +39,7 @@ import {
   Layers3,
   LayoutDashboard,
   Library,
+  LogOut,
   Lightbulb,
   Link2,
   ListFilter,
@@ -79,6 +80,10 @@ import {
   X,
   Zap,
 } from "lucide-react";
+
+import { useAuth } from "./hooks/useAuth";
+import { ProtectedRoute } from "./components/auth/ProtectedRoute";
+import { AuthPage } from "./pages/auth/AuthPage";
 
 type IconType = typeof LayoutDashboard;
 type NavItem = { label: string; icon: IconType };
@@ -249,6 +254,10 @@ function Dashboard({
   onNavigate: (s: string) => void;
   onUpload: () => void;
 }) {
+  const { user } = useAuth();
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const quick = [
     ["Upload video", Upload, onUpload],
     ["Transcribe audio", Captions, () => onNavigate("Transcription Studio")],
@@ -260,9 +269,9 @@ function Dashboard({
     <div className="dashboard page-enter">
       <section className="welcome">
         <div>
-          <p className="eyebrow">THURSDAY, JUNE 19</p>
+          <p className="eyebrow">{now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).toUpperCase()}</p>
           <h1>
-            Good evening, <em>Aarohi.</em>
+            {greeting}, <em>{user?.full_name.trim().split(/\s+/)[0] ?? "Creator"}.</em>
           </h1>
           <p>Three projects are moving. Your poetry reel is ready for a final pacing review.</p>
         </div>
@@ -1677,6 +1686,26 @@ function GenericWorkspace({ name }: { name: string }) {
 }
 
 export default function App() {
+  return (
+    <ProtectedRoute fallback={<AuthPage />}>
+      <CreatorWorkspace />
+    </ProtectedRoute>
+  );
+}
+
+function CreatorWorkspace() {
+  const { user, logout, isSubmitting } = useAuth();
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const fullName = user?.full_name ?? "Creator";
+  const initials = fullName.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toUpperCase();
+  async function handleLogout() {
+    setLogoutError(null);
+    try {
+      await logout();
+    } catch (error: unknown) {
+      setLogoutError(error instanceof Error ? error.message : "Unable to sign out.");
+    }
+  }
   const [active, setActive] = useState("Overview");
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -1691,6 +1720,12 @@ export default function App() {
   const [notifications, setNotifications] = useState(false);
   const [upload, setUpload] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const uploadInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const uploadTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (uploadInterval.current !== null) clearInterval(uploadInterval.current);
+    if (uploadTimeout.current !== null) clearTimeout(uploadTimeout.current);
+  }, []);
   const isDark = theme === "dark" || (theme === "system" && systemDark);
   const title = active === "Overview" ? "Creator command center" : active;
   useEffect(() => {
@@ -1706,14 +1741,17 @@ export default function App() {
     fileRef.current?.click();
   };
   const handleFile = () => {
+    if (uploadInterval.current !== null) clearInterval(uploadInterval.current);
+    if (uploadTimeout.current !== null) clearTimeout(uploadTimeout.current);
     setUpload(8);
     let v = 8;
-    const id = setInterval(() => {
+    uploadInterval.current = setInterval(() => {
       v += Math.ceil(Math.random() * 15);
       if (v >= 100) {
         v = 100;
-        clearInterval(id);
-        setTimeout(() => setUpload(null), 1800);
+        if (uploadInterval.current !== null) clearInterval(uploadInterval.current);
+        uploadInterval.current = null;
+        uploadTimeout.current = setTimeout(() => setUpload(null), 1800);
       }
       setUpload(v);
     }, 350);
@@ -1756,10 +1794,10 @@ export default function App() {
         </div>
         {!collapsed && (
           <button className="workspace-switcher">
-            <span>AM</span>
+            <span>{initials}</span>
             <div>
-              <strong>Aarohi’s Studio</strong>
-              <small>Creator Pro</small>
+              <strong>{fullName.split(/\s+/)[0]}’s Studio</strong>
+              <small>Creator workspace</small>
             </div>
             <ChevronDown size={14} />
           </button>
@@ -1820,13 +1858,13 @@ export default function App() {
           )}
           <div className="profile-mini">
             <span className="avatar">
-              AM
+              {initials}
               <i />
             </span>
             {!collapsed && (
               <div>
-                <strong>Aarohi Mehta</strong>
-                <small>aarohi@studio.in</small>
+                <strong>{fullName}</strong>
+                <small>{user?.email}</small>
               </div>
             )}
             {collapsed && (
@@ -1859,6 +1897,9 @@ export default function App() {
             <strong>{title}</strong>
           </div>
           <div className="top-actions">
+            <Button variant="secondary" disabled={isSubmitting} onClick={() => void handleLogout()}>
+              <LogOut size={16} /> {isSubmitting ? "Signing out..." : "Sign out"}
+            </Button>
             <button className="global-search" onClick={() => setSearchOpen(true)}>
               <Search size={16} />
               <span>Search anything...</span>
@@ -1901,6 +1942,11 @@ export default function App() {
             </button>
           </div>
         </header>
+        {logoutError && (
+          <div role="alert" className="px-4 py-2 text-sm text-red-500">
+            {logoutError}
+          </div>
+        )}
         <div className="content">{page}</div>
       </main>
       {aiOpen && (

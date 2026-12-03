@@ -3,7 +3,6 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import {
-  Sparkles,
   UserRound,
   Mail,
   LockKeyhole,
@@ -71,7 +70,7 @@ export function RegisterPage({
   ).length;
 
   const inputClass =
-    "w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-11 pr-4 text-sm outline-none transition placeholder:text-purple-200/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 disabled:opacity-60";
+    "w-full rounded-xl border border-[var(--border)] bg-[var(--elevated)] py-3 pl-11 text-sm text-[var(--text)] transition placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 disabled:opacity-60";
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>,
@@ -149,36 +148,40 @@ export function RegisterPage({
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0F071C] px-5 py-12 text-white">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--bg)] px-5 py-12 text-[var(--text)]">
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-purple-700/20 blur-[120px]"
+        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[var(--accent)] opacity-[0.07] blur-[120px]"
       />
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-pink-600/20 blur-[120px]"
+        className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-[var(--audio)] opacity-[0.06] blur-[120px]"
       />
 
       <section className="relative w-full max-w-md">
 
         {/* Brand */}
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-pink-500 shadow-lg shadow-purple-900/30">
-            <Sparkles size={28} aria-hidden="true" />
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+            <div className="brand-mark" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight">
-            Creator<span className="text-purple-400">OS</span>
+          <h1 className="text-3xl font-bold tracking-tight" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>
+            Creator<span className="text-[var(--accent)]">OS</span>
           </h1>
 
-          <p className="mt-2 text-sm text-purple-200/70">
+          <p className="mt-2 text-sm text-[var(--secondary)]">
             Your intelligent creative workspace.
           </p>
         </div>
 
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-7 shadow-2xl backdrop-blur-xl sm:p-9">
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-[var(--shadow)] sm:p-9">
 
           {isRegistered ? (
             <div
@@ -187,15 +190,15 @@ export function RegisterPage({
             >
               <CheckCircle2
                 size={56}
-                className="mx-auto text-emerald-400"
+                className="mx-auto text-[var(--success)]"
                 aria-hidden="true"
               />
 
-              <h2 className="text-2xl font-semibold">
+              <h2 className="text-2xl font-semibold" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>
                 Account created!
               </h2>
 
-              <p className="text-sm text-purple-200/70">
+              <p className="text-sm text-[var(--secondary)]">
                 Your CreatorOS account is ready.
                 Sign in to access your workspace.
               </p>
@@ -203,7 +206,7 @@ export function RegisterPage({
               <button
                 type="button"
                 onClick={navigateToLogin}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 px-5 py-3.5 font-semibold"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] px-5 py-3.5 font-semibold"
               >
                 Continue to sign in
                 <ArrowRight size={18} />
@@ -211,22 +214,22 @@ export function RegisterPage({
             </div>
           ) : (
             <>
-              <h2 className="text-2xl font-semibold">
+              <h2 className="text-2xl font-semibold" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>
                 Create your account
               </h2>
 
-              <p className="mt-2 text-sm text-purple-200/70">
+              <p className="mt-2 text-sm text-[var(--secondary)]">
                 Start building your creative workspace.
               </p>
 
               {formError && (
                 <div
                   role="alert"
-                  className="mt-5 flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
+                  className="mt-5 flex items-start gap-3 rounded-xl border border-[var(--error)] bg-[color-mix(in_srgb,var(--error)_8%,var(--surface))] p-3 text-sm text-[var(--text)]"
                 >
                   <AlertCircle
                     size={18}
-                    className="mt-0.5 shrink-0"
+                    className="mt-0.5 shrink-0 text-[var(--error)]"
                     aria-hidden="true"
                   />
 
@@ -243,7 +246,7 @@ export function RegisterPage({
                 <div>
                   <label
                     htmlFor="register-name"
-                    className="mb-2 block text-sm font-medium text-purple-100"
+                    className="mb-2 block text-sm font-medium text-[var(--text)]"
                   >
                     Full name
                   </label>
@@ -252,7 +255,7 @@ export function RegisterPage({
                     <UserRound
                       size={18}
                       aria-hidden="true"
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-purple-300/60"
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]"
                     />
 
                     <input
@@ -269,7 +272,7 @@ export function RegisterPage({
                       maxLength={100}
                       required
                       disabled={isSubmitting}
-                      className={inputClass}
+                      className={`${inputClass} pr-4`}
                     />
                   </div>
                 </div>
@@ -278,7 +281,7 @@ export function RegisterPage({
                 <div>
                   <label
                     htmlFor="register-email"
-                    className="mb-2 block text-sm font-medium text-purple-100"
+                    className="mb-2 block text-sm font-medium text-[var(--text)]"
                   >
                     Email address
                   </label>
@@ -287,7 +290,7 @@ export function RegisterPage({
                     <Mail
                       size={18}
                       aria-hidden="true"
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-purple-300/60"
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]"
                     />
 
                     <input
@@ -303,7 +306,7 @@ export function RegisterPage({
                       maxLength={255}
                       required
                       disabled={isSubmitting}
-                      className={inputClass}
+                      className={`${inputClass} pr-4`}
                     />
                   </div>
                 </div>
@@ -312,7 +315,7 @@ export function RegisterPage({
                 <div>
                   <label
                     htmlFor="register-password"
-                    className="mb-2 block text-sm font-medium text-purple-100"
+                    className="mb-2 block text-sm font-medium text-[var(--text)]"
                   >
                     Password
                   </label>
@@ -321,7 +324,7 @@ export function RegisterPage({
                     <LockKeyhole
                       size={18}
                       aria-hidden="true"
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-purple-300/60"
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]"
                     />
 
                     <input
@@ -355,7 +358,7 @@ export function RegisterPage({
                       onClick={() =>
                         setShowPassword((value) => !value)
                       }
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-purple-300/70 hover:text-white"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-[var(--text)]"
                     >
                       {showPassword ? (
                         <EyeOff size={18} />
@@ -379,14 +382,14 @@ export function RegisterPage({
                           key={level}
                           className={`h-1.5 flex-1 rounded-full transition-colors ${
                             strength >= level
-                              ? "bg-purple-500"
-                              : "bg-white/10"
+                              ? "bg-[var(--accent)]"
+                              : "bg-[var(--border)]"
                           }`}
                         />
                       ))}
                     </div>
 
-                    <p className="text-xs text-purple-200/60">
+                    <p className="text-xs text-[var(--secondary)]">
                       Password checklist: {strength}/4
                     </p>
 
@@ -395,8 +398,8 @@ export function RegisterPage({
                         key={check.label}
                         className={`flex items-center gap-2 text-xs ${
                           check.passed
-                            ? "text-emerald-400"
-                            : "text-purple-200/50"
+                            ? "text-[var(--success)]"
+                            : "text-[var(--muted)]"
                         }`}
                       >
                         <CheckCircle2
@@ -417,7 +420,7 @@ export function RegisterPage({
                 <div>
                   <label
                     htmlFor="register-confirm-password"
-                    className="mb-2 block text-sm font-medium text-purple-100"
+                    className="mb-2 block text-sm font-medium text-[var(--text)]"
                   >
                     Confirm password
                   </label>
@@ -426,7 +429,7 @@ export function RegisterPage({
                     <LockKeyhole
                       size={18}
                       aria-hidden="true"
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-purple-300/60"
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]"
                     />
 
                     <input
@@ -444,13 +447,13 @@ export function RegisterPage({
                       maxLength={128}
                       required
                       disabled={isSubmitting}
-                      className={inputClass}
+                      className={`${inputClass} pr-4`}
                     />
                   </div>
 
                   {confirmPassword &&
                     password !== confirmPassword && (
-                      <p className="mt-2 text-xs text-red-400">
+                      <p className="mt-2 text-xs text-[var(--error)]">
                         Passwords do not match.
                       </p>
                     )}
@@ -460,7 +463,7 @@ export function RegisterPage({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 px-5 py-3.5 text-sm font-semibold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-[var(--accent-text)] px-5 py-3.5 text-sm font-semibold transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>
@@ -483,14 +486,14 @@ export function RegisterPage({
                 </button>
               </form>
 
-              <div className="mt-7 border-t border-white/10 pt-6 text-center text-sm text-purple-200/70">
+              <div className="mt-7 border-t border-[var(--border)] pt-6 text-center text-sm text-[var(--secondary)]">
                 Already have an account?{" "}
 
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={navigateToLogin}
-                  className="font-semibold text-purple-400 hover:text-pink-400 disabled:opacity-60"
+                  className="font-semibold text-[var(--accent)] hover:text-[var(--accent-hover)] disabled:opacity-60"
                 >
                   Sign in
                 </button>
@@ -499,7 +502,7 @@ export function RegisterPage({
           )}
         </div>
 
-        <p className="mt-6 text-center text-xs text-purple-200/40">
+        <p className="mt-6 text-center text-xs text-[var(--muted)]">
           Your creativity. Your workspace. Your control.
         </p>
       </section>

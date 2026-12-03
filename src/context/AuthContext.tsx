@@ -19,14 +19,14 @@ import type {
   UserRegisterRequest,
 } from "../types/auth";
 
-/**
- * Shared authentication state and operations.
- */
 export interface AuthContextValue {
   user: UserResponse | null;
   isLoading: boolean;
+  isSubmitting: boolean;
   isAuthenticated: boolean;
+
   error: string | null;
+  sessionError: string | null;
 
   login: (
     credentials: UserLoginRequest,
@@ -43,10 +43,6 @@ export interface AuthContextValue {
   clearError: () => void;
 }
 
-/**
- * Undefined indicates that a component is
- * outside the authentication provider.
- */
 export const AuthContext =
   createContext<AuthContextValue | undefined>(
     undefined,
@@ -56,9 +52,6 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
-/**
- * Convert unknown errors into readable messages.
- */
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
@@ -73,8 +66,16 @@ export function AuthProvider({
   const [user, setUser] =
     useState<UserResponse | null>(null);
 
+  // Session verification state.
   const [isLoading, setIsLoading] =
     useState(true);
+
+  const [sessionError, setSessionError] =
+    useState<string | null>(null);
+
+  // Authentication operation state.
+  const [isSubmitting, setIsSubmitting] =
+    useState(false);
 
   const [error, setError] =
     useState<string | null>(null);
@@ -85,7 +86,7 @@ export function AuthProvider({
     useRef<AbortController | null>(null);
 
   /**
-   * Cancel an outdated profile request.
+   * Cancel an outdated session verification request.
    */
   const cancelRefresh = useCallback(() => {
     refreshController.current?.abort();
@@ -93,7 +94,7 @@ export function AuthProvider({
   }, []);
 
   /**
-   * Restore or refresh the current session.
+   * Restore or verify the current session.
    */
   const refreshUser = useCallback(async () => {
     if (operationInProgress.current) {
@@ -107,7 +108,7 @@ export function AuthProvider({
     refreshController.current = controller;
 
     setIsLoading(true);
-    setError(null);
+    setSessionError(null);
 
     try {
       const currentUser =
@@ -123,14 +124,17 @@ export function AuthProvider({
         return;
       }
 
+      setUser(null);
+
       if (
         error instanceof ApiError &&
         error.status === 401
       ) {
-        setUser(null);
+        setSessionError(null);
       } else {
-        setUser(null);
-        setError(getErrorMessage(error));
+        setSessionError(
+          getErrorMessage(error),
+        );
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -141,7 +145,7 @@ export function AuthProvider({
   }, [cancelRefresh]);
 
   /**
-   * Restore the session when the provider mounts.
+   * Restore authentication on provider mount.
    */
   useEffect(() => {
     void refreshUser();
@@ -152,80 +156,12 @@ export function AuthProvider({
   }, [refreshUser, cancelRefresh]);
 
   /**
-   * Authenticate and update shared user state.
+   * Initialize an authentication operation.
+   *
+   * A ref prevents concurrent operations before
+   * React has completed its next render.
    */
-  const login = useCallback(
-    async (
-      credentials: UserLoginRequest,
-    ): Promise<UserResponse> => {
-      if (operationInProgress.current) {
-        throw new Error(
-          "Another authentication operation is in progress.",
-        );
-      }
-
-      operationInProgress.current = true;
-
-      cancelRefresh();
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const authenticatedUser =
-          await authService.login(credentials);
-
-        setUser(authenticatedUser);
-
-        return authenticatedUser;
-      } catch (error: unknown) {
-        setError(getErrorMessage(error));
-        throw error;
-      } finally {
-        operationInProgress.current = false;
-        setIsLoading(false);
-      }
-    },
-    [cancelRefresh],
-  );
-
-  /**
-   * Register an account without automatically
-   * establishing an authenticated session.
-   */
-  const register = useCallback(
-    async (
-      data: UserRegisterRequest,
-    ): Promise<UserResponse> => {
-      if (operationInProgress.current) {
-        throw new Error(
-          "Another authentication operation is in progress.",
-        );
-      }
-
-      operationInProgress.current = true;
-
-      cancelRefresh();
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        return await authService.register(data);
-      } catch (error: unknown) {
-        setError(getErrorMessage(error));
-        throw error;
-      } finally {
-        operationInProgress.current = false;
-        setIsLoading(false);
-      }
-    },
-    [cancelRefresh],
-  );
-
-  /**
-   * Revoke the server session and clear
-   * the authenticated user from React state.
-   */
-  const logout = useCallback(async () => {
+  const beginOperation = useCallback(() => {
     if (operationInProgress.current) {
       throw new Error(
         "Another authentication operation is in progress.",
@@ -235,36 +171,103 @@ export function AuthProvider({
     operationInProgress.current = true;
 
     cancelRefresh();
-    setIsLoading(true);
+
+    setIsLoading(false);
+    setIsSubmitting(true);
     setError(null);
+  }, [cancelRefresh]);
+
+  /**
+   * Release the operation lock.
+   */
+  const finishOperation = useCallback(() => {
+    operationInProgress.current = false;
+    setIsSubmitting(false);
+  }, []);
+
+  /**
+   * Authenticate and update the current user.
+   */
+  const login = useCallback(
+    async (
+      credentials: UserLoginRequest,
+    ): Promise<UserResponse> => {
+      beginOperation();
+
+      try {
+        const authenticatedUser =
+          await authService.login(credentials);
+
+        setUser(authenticatedUser);
+        setSessionError(null);
+
+        return authenticatedUser;
+      } catch (error: unknown) {
+        setError(getErrorMessage(error));
+        throw error;
+      } finally {
+        finishOperation();
+      }
+    },
+    [beginOperation, finishOperation],
+  );
+
+  /**
+   * Register an account without creating a session.
+   */
+  const register = useCallback(
+    async (
+      data: UserRegisterRequest,
+    ): Promise<UserResponse> => {
+      beginOperation();
+
+      try {
+        return await authService.register(data);
+      } catch (error: unknown) {
+        setError(getErrorMessage(error));
+        throw error;
+      } finally {
+        finishOperation();
+      }
+    },
+    [beginOperation, finishOperation],
+  );
+
+  /**
+   * Revoke the current server-side session.
+   */
+  const logout = useCallback(async () => {
+    beginOperation();
 
     try {
       await authService.logout();
 
       setUser(null);
+      setSessionError(null);
     } catch (error: unknown) {
       setError(getErrorMessage(error));
       throw error;
     } finally {
-      operationInProgress.current = false;
-      setIsLoading(false);
+      finishOperation();
     }
-  }, [cancelRefresh]);
+  }, [beginOperation, finishOperation]);
 
+  /**
+   * Clear operation errors without affecting
+   * session verification errors.
+   */
   const clearError = useCallback(() => {
     setError(null);
   }, []);
 
-  /**
-   * Memoize the context value to avoid
-   * unnecessary identity changes.
-   */
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       isLoading,
+      isSubmitting,
       isAuthenticated: user !== null,
       error,
+      sessionError,
       login,
       register,
       logout,
@@ -274,7 +277,9 @@ export function AuthProvider({
     [
       user,
       isLoading,
+      isSubmitting,
       error,
+      sessionError,
       login,
       register,
       logout,

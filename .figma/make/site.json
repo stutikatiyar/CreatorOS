@@ -1,0 +1,10 @@
+{
+  "description": "An AI-powered workspace for creators to plan, produce, edit, optimize, and analyze content across platforms—all in one place.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

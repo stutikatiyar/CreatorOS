@@ -129,7 +129,7 @@ Pydantic Settings reads configuration from environment variables and the local d
 
 **Applied:** Environment template, database settings, session settings and production secure-cookie validator. Real `.env` remains untracked. The database password incident demonstrated the difference between runtime configuration and persistent role state.
 
-**Pending:** Wire session settings into all consumers; review validation error logging for secrets.
+**Applied:** All session consumers use centralized settings; aliases removed. Review validation error logging for secrets remains pending.
 
 ## 08 — Passwords and sessions
 
@@ -146,13 +146,13 @@ flowchart TD
 
 Hashing is one-way; encryption is reversible with a key. Passwords need expensive hashing because humans choose guessable secrets. Random session tokens have high entropy and can use a fast cryptographic hash for lookup. A salt makes identical passwords produce different hashes. A dummy password hash reduces obvious timing differences for nonexistent accounts; it does not guarantee identical response times.
 
-**Applied:** Argon2id hashing, credential verification, random token generation, SHA-256 storage, expiry and revocation. Verified missing/fake/revoked token rejection and logout. Explicit expired-session and inactive-account tests remain pending.
+**Applied:** Argon2id hashing, credential verification, random token generation, SHA-256 storage, expiry and revocation. Verified missing/fake/revoked token rejection and logout. Explicit expired-session and inactive-account tests now pass.
 
-## 09 — Browser security (next study)
+## 09 — Browser security (implemented locally)
 
 An origin includes scheme, host and port. `http://localhost:8443` and `http://localhost:8000` are different origins but generally same-site. CORS controls browser cross-origin access to responses; CSRF concerns unwanted authenticated actions. HttpOnly limits script access to cookies but does not stop scripts from issuing authenticated requests. Secure restricts cookie transmission to secure contexts, subject to browser localhost behavior. SameSite=Lax reduces some cross-site cookie sending, not every CSRF risk.
 
-**Next exercise:** Configure exact allowed frontend origin, credentials, preflight tests, and unsafe-request origin/CSRF checks. Use `credentials: "include"` in frontend requests. Do not mark this implemented until tested.
+**Applied:** Exact-origin credentialed CORS, preflight and unsafe-request origin checks implemented and verified. Next exercise: browser requests with `credentials: "include"`.
 
 ## 10 — Git and build tooling
 
@@ -184,7 +184,7 @@ Working tree → staging area → local commit → remote repository. `git diff 
 - [ ] Draw the Docker network and explain both database ports.
 - [ ] Explain the credential incident and why volume deletion was unnecessary.
 - [ ] Write automated auth tests with an isolated test database.
-- [ ] Implement and test CORS and CSRF defenses.
+- [x] Implement and test CORS and CSRF defenses locally.
 - [ ] Learn FFmpeg media streams and audio extraction.
 - [ ] Benchmark Faster Whisper on CPU: latency, memory, accuracy and model size.
 - [ ] Learn background job states, retries, idempotency and cancellation.
@@ -193,6 +193,43 @@ Working tree → staging area → local commit → remote repository. `git diff 
 ## 13 — Learning entry template
 
 For each concept record: date, definition in your own words, implementation file, experiment, observed result, misconception corrected, interview question and remaining uncertainty. Link debugging incidents rather than duplicating them.
+
+
+## 14 — Step 24 applied engineering lessons
+
+| Concept | Implementation and experiment |
+|---|---|
+| Single source of truth | settings controls expiry, cookie name and Secure. Temporary aliases kept consumers compatible, then removed. |
+| Fail-fast validation | 0-day expiry rejected; insecure production cookie settings rejected at settings creation. |
+| UTC and expiry | timezone-aware timestamps; two-day override yielded 48.0 hours. Existing rows retain their original expiry. |
+| Dependency injection | get_current_user receives cookie and request-scoped DB session; verifies token and active user. |
+| Identity map | db.get uses primary key and may reuse ORM objects; fresh request sessions observe committed account changes. |
+| Middleware order | Last-added CORS wraps CSRF among user middleware; preflight handled before unsafe route logic. |
+| CORS vs CSRF vs XSS | CORS governs browser response access; CSRF checks unwanted unsafe requests; HttpOnly limits script access to cookies, not authenticated script actions. |
+| Defense in depth | Validation, hashing, token lookup, expiry, revocation and active-account checks address different risks. |
+| Test fixture and isolation | unittest setUp creates unique user/client; addCleanup executes in reverse registration order, even after ordinary failures. |
+| Integration vs component tests | Standalone CSRF passed but missing registration caused runtime assertion failure; verify application wiring. |
+| Regression testing | Discover both test modules with one command; 25 cases passed in 3.344s. |
+| Idempotency | Repeated logout succeeds without additional meaningful state change. |
+| Enumeration | Generic login error and dummy hash reduce disclosure; duplicate registration 409 still reveals account existence. |
+| Dependency management | pip check validates metadata; TestClient deprecation does not mean broken requirements. Real HTTPX avoids that path. |
+| Docker rebuild | COPY . . embeds source at build time; restart alone does not incorporate changed files. |
+
+### Interview practice — explain, do not memorize
+
+**Why SHA-256 for tokens but Argon2id for passwords?** Random tokens have high entropy; passwords are human chosen and need expensive guessing resistance.
+
+**Why can an unexpired session still return 401?** Account state is checked independently; inactive accounts are denied even when the token is valid.
+
+**Why test an untrusted logout followed by me?** A 403 alone is insufficient; the subsequent 200 proves the rejected operation did not revoke the session.
+
+**Why does CORS not replace CSRF?** A browser may send certain cross-origin requests even if scripts cannot read responses. Origin checks prevent unsafe state changes from untrusted origins.
+
+**Why use a dedicated test database later?** Unique fixtures reduce interference but cannot guarantee cleanup after abrupt termination or prevent misconfiguration against valuable data.
+
+**What does 25/25 mean?** All defined assertions passed in the recorded run; it does not measure statement coverage, prove absence of vulnerabilities or establish production readiness.
+
+**Practical exercise:** run `docker compose exec backend python -m unittest discover -s tests -p "test_*.py" -v` after each auth change. Explain the CSRF incident from [ERROR_LOG.md](ERROR_LOG.md) using symptom, hypothesis, evidence, fix and verification.
 
 ---
 <div align="center">

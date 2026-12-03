@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Airplay,
@@ -1686,14 +1686,52 @@ function GenericWorkspace({ name }: { name: string }) {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = window.localStorage.getItem("creatoros-theme");
+    return saved === "light" || saved === "dark" || saved === "system" ? saved : "dark";
+  });
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  useEffect(() => {
+    window.localStorage.setItem("creatoros-theme", theme);
+  }, [theme]);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const updateSystemTheme = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    query.addEventListener("change", updateSystemTheme);
+    return () => query.removeEventListener("change", updateSystemTheme);
+  }, []);
+  const isDark = theme === "dark" || (theme === "system" && systemDark);
+
+  // Apply the resolved theme to the document, including unauthenticated pages.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("light", !isDark);
+    root.classList.toggle("dark", isDark);
+    root.style.colorScheme = isDark ? "dark" : "light";
+    root.dataset.themeMode = theme;
+    return () => {
+      root.classList.remove("light", "dark");
+      root.style.removeProperty("color-scheme");
+      delete root.dataset.themeMode;
+    };
+  }, [isDark, theme]);
+
   return (
     <ProtectedRoute fallback={<AuthPage />}>
-      <CreatorWorkspace />
+      <CreatorWorkspace theme={theme} setTheme={setTheme} isDark={isDark} />
     </ProtectedRoute>
   );
 }
 
-function CreatorWorkspace() {
+type CreatorWorkspaceProps = {
+  theme: ThemeMode;
+  setTheme: (mode: ThemeMode) => void;
+  isDark: boolean;
+};
+
+function CreatorWorkspace({ theme, setTheme, isDark }: CreatorWorkspaceProps) {
   const { user, logout, isSubmitting } = useAuth();
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const fullName = user?.full_name ?? "Creator";
@@ -1708,13 +1746,6 @@ function CreatorWorkspace() {
   }
   const [active, setActive] = useState("Overview");
   const [collapsed, setCollapsed] = useState(false);
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    const saved = window.localStorage.getItem("creatoros-theme");
-    return saved === "light" || saved === "dark" || saved === "system" ? saved : "dark";
-  });
-  const [systemDark, setSystemDark] = useState(
-    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
-  );
   const [aiOpen, setAiOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifications, setNotifications] = useState(false);
@@ -1726,17 +1757,7 @@ function CreatorWorkspace() {
     if (uploadInterval.current !== null) clearInterval(uploadInterval.current);
     if (uploadTimeout.current !== null) clearTimeout(uploadTimeout.current);
   }, []);
-  const isDark = theme === "dark" || (theme === "system" && systemDark);
   const title = active === "Overview" ? "Creator command center" : active;
-  useEffect(() => {
-    window.localStorage.setItem("creatoros-theme", theme);
-  }, [theme]);
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-color-scheme: dark)");
-    const updateSystemTheme = (event: MediaQueryListEvent) => setSystemDark(event.matches);
-    query.addEventListener("change", updateSystemTheme);
-    return () => query.removeEventListener("change", updateSystemTheme);
-  }, []);
   const startUpload = () => {
     fileRef.current?.click();
   };
